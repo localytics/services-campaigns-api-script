@@ -8,8 +8,8 @@ plus this document and one skill under `.cursor/skills/`. There is no package, n
 linter, no `Makefile`, no `Dockerfile`, no `pyproject.toml`, no lockfile and no `.gitignore`. Run
 `git ls-files` if you want to confirm nothing has been added since.
 
-`run.py` is 52 lines and `config.py` is 56. Read both in full before changing either; it costs
-nothing and there is no abstraction to hide behind.
+Both `run.py` and `config.py` are well under a hundred lines. Read each in full before changing
+it; it costs nothing and there is no abstraction to hide behind.
 
 This repository is **public** (`gh repo view localytics/services-campaigns-api-script` reports
 `"visibility":"PUBLIC"`). It is distributed by download-and-unzip, not by `git clone` — the
@@ -80,21 +80,24 @@ design. If a task seems to need new structure, say so and ask first.
 ## Versions
 
 - **Python 3.6 or newer is required**, because `run.py` uses f-strings at lines 35-37, 47 and
-  50-51. Verified: `python2.7 run.py` fails with `SyntaxError` on line 35. Checked here against
-  CPython 3.14.5.
-- **`requirements.txt` is deliberately unpinned** and there is no lockfile:
+  50-51. Verified: running it under Python 2 fails with a `SyntaxError` at the first f-string.
+  Nothing pins an interpreter beyond that floor — there is no `.python-version`, no
+  `pyproject.toml`, no `tox.ini` and no CI matrix — so 3.6 is a minimum, not a target.
+- **`requirements.txt` is deliberately unpinned** and there is no lockfile. It names packages
+  without versions:
 
 ```
 requests
 python-dotenv
 ```
 
-  A clean install on 2026-08-25 resolved to `requests` 2.34.2 and `python-dotenv` 1.2.3. Those
-  are not pinned anywhere and will drift. **Do not add version pins as a side effect of another
-  change** — PR #1 is the only commit that has ever touched this file and it deliberately kept
-  bare names.
+  `requirements.txt` is the source of truth for dependencies. Read it rather than trusting a
+  version number written down anywhere else, including in this file. Because nothing is pinned,
+  two installs weeks apart can resolve to different releases, so an install or runtime failure
+  that looks like your change may just be a newer `requests`. **Do not add version pins as a side
+  effect of another change** — PR #1 introduced this file with bare names deliberately.
 - The README correctly tells macOS users `python3` / `pip3` and Windows users `python` / `pip`.
-  On a Mac, `python` may well be 2.7; use `python3`.
+  On a Mac, `python` may still be Python 2; use `python3`.
 
 ## Traps
 
@@ -228,6 +231,11 @@ python3 -m venv /tmp/campaigns-venv
 /tmp/campaigns-venv/bin/pip install -r requirements.txt
 ```
 
+None of this is a gate — there is no CI to run it for you. And because the dependencies are
+unpinned, an install that breaks may be a new release of `requests` or `python-dotenv` rather than
+anything you did; check that before assuming your change is at fault. Judge yourself on whether
+you introduced a failure, not on whether every command is green.
+
 Syntax-check both files without writing bytecode into the tree:
 
 ```bash
@@ -261,15 +269,15 @@ it is empty.
 ## Delivery
 
 - Default branch is `master`. Branch from it and open a PR against it.
-- History is 30 commits by two humans, no bots: Mahmoud Gad (28) and Derick Thompson (2).
-  Everything in the last six months is Mahmoud Gad.
-- **The code is barely touched.** `run.py` and `config.py` have two commits between them, both
-  from January 2026, the later being `c1ed99b "optimized script for saved audiences"` — that
-  commit is where the `campaign_type == "saved_audience"` special case came from, so it is
-  deliberate, not an oversight. `requirements.txt` has exactly one commit ever. Twenty-one of the
-  thirty commits are `Update README.md`. Treat any change to `run.py` as unusual and explain why
-  it is needed.
-- Three PRs exist, all merged with merge commits rather than squashes:
+- History is short and entirely human — nothing here is bot-authored. Mahmoud Gad wrote almost
+  all of it, including everything recent; Derick Thompson has a couple of commits. For the current
+  split, run `git log --format='%an' | sort | uniq -c | sort -rn`.
+- **The code is barely touched.** The large majority of commits are `Update README.md`. `run.py`
+  and `config.py` have only a couple of commits between them, both from January 2026, the later
+  being `c1ed99b "optimized script for saved audiences"` — that commit is where the
+  `campaign_type == "saved_audience"` special case came from, so it is deliberate, not an
+  oversight. Treat any change to `run.py` as unusual and explain why it is needed.
+- PRs are merged with merge commits rather than squashes:
   `Merge pull request #N from localytics/<branch>`. Branch names so far are descriptive slugs
   (`adjust-requirements-file`, `update-gitignore`).
 - **Nothing validates a PR.** There are no GitHub Actions workflows and `gh run list` returns
