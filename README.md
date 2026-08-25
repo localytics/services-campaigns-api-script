@@ -27,6 +27,7 @@ services-campaigns-api-script-master/
 ├── run.py          # Main script that executes the API requests
 ├── config.py       # campaign template + list of app keys
 ├── .env            # API credentials
+├── requirements.txt # Python packages the script needs
 └── README.md
 ```
 
@@ -58,7 +59,7 @@ services-campaigns-api-script-master/
 
 On Mac, open terminal and run the command below:
 
-```powershell
+```bash
 python3 --version
 ```
 On Windows, open Command Prompt and run the command below:
@@ -67,7 +68,10 @@ On Windows, open Command Prompt and run the command below:
 python --version
 ```
 
-#### Note: This script was tested against Python 3
+#### Note: This script requires Python 3.6 or newer
+
+On a Mac, always use `python3`. Typing `python` may get you Python 2, which cannot run this script.
+
 ---
 
 ### 2. Install Dependencies
@@ -102,6 +106,8 @@ API_SECRET = your_api_secret_here
 ORG_ID = 123456
 ```
 
+**Do not commit your filled-in `.env`.** This repository is public, and `.env` is tracked so that it can ship as a template — so a commit that replaces the placeholders publishes your credentials. If you edited `.env` inside a git clone rather than an unzipped download, run `git diff -- .env` before committing anything and make sure it comes back empty.
+
 ---
 
 ### 2. Modify config.py file
@@ -109,6 +115,11 @@ ORG_ID = 123456
 `config.py` contains a basic Push campaign template object which creates a campaign targeting a saved audience. Please review this template object thoroughly, as this defines every configuration in your campaign, starting from the campaign's name and goal, and until the desired campaign scheduling, just like the dashboard.
 
 You can modify the template object to match your desired campaign. e.g. change the push message title and body, as well as the conversion event for your campaign.
+
+Two values in the template need your attention before every run:
+
+- **`status`** ships as `"draft"`, which creates the campaigns without sending anything. The only other accepted value is `"active"`, and the [API documentation](https://docs.localytics.com/campaigns_audiences_api.html) states that a campaign created with `active` status *"will be sent to end users upon the configured schedule with no further confirmation"* — for every app in `apps_config`. Leave it as `"draft"` unless you intend exactly that.
+- **`schedule.on_schedule.begin_date`** ships with a fixed example timestamp that is now in the past. Set it to the date and time you actually want.
 
 For advanced modifications to the campaign template object, please refer to the [Campaigns API documentation](https://docs.localytics.com/campaigns_audiences_api.html) for clarification on the values accepted by the Campaigns API when modifying the template.
 
@@ -142,6 +153,8 @@ apps_config = [
 
 - You can double check an audience ID through the dashboard's Audiences page.
 
+- Every app entry needs an `audience_id`. If you leave the key out, the script does not warn you — it sends the campaign with an empty audience slot.
+
 ---
 
 # Running the Script
@@ -150,11 +163,13 @@ Once everything is configured, follow the steps below to run the script:
 
 - Open terminal
 - Navigate to where you saved the downloaded repository files using the `cd folder_path` command. (an example is shown below)
-- Run the script using the command `python run.py`
+- Run the script using the command `python3 run.py` (`python run.py` on Windows)
 
 Since the script is saved inside my Downloads folder, I ran the following command in terminal to navigate to the script: 
 
-`cd Downloads\services-campaigns-api-script-master`
+`cd Downloads/services-campaigns-api-script-master`
+
+On Windows, the same path uses backslashes: `cd Downloads\services-campaigns-api-script-master`
 
 Followed by the command to run the script:
 
@@ -174,6 +189,8 @@ C:\Users\username\Downloads\services-campaigns-api-script-master>python run.py
 C:\Users\username\Downloads\services-campaigns-api-script-master>
 ```
 The script will create a push campaign for every app listed in `apps_config`.
+
+Apps are processed in order. If the API rejects one app the script prints `❌ Failed for app <app_key> (<status>): <response>` and carries on with the next app, but if the request itself cannot be made at all — no network, a proxy in the way, a timeout — the script stops there and the remaining apps are never attempted. A run that ends early is not a run that did nothing: check the dashboard for the campaigns it already created before you run it again, or you will end up with duplicates.
 
 
 ---
@@ -236,6 +253,8 @@ apps_config = [
 Overrides will replace the entire top level object with the one you specify, so make sure you include all required parameters of an object when you override. That means overriding something like `creatives` will replace the entire creatives block for that app.
 
 This is intentional for simplicity.
+
+One consequence is worth calling out: overrides are applied *after* the script substitutes the app's `audience_id`, so if you override `audiences` for an app, that app's `audience_id` value is discarded along with the template's `control_group_percent`. If you override `audiences`, spell out the audience IDs and the control group inside the override itself.
 
 ---
 
